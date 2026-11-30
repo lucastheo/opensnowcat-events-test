@@ -78,7 +78,7 @@ Detailed architectural and implementation specifications for each module are doc
 | **Module 1: Test Bot** | Headless browser driver & API client orchestrating the tests | [modules/test-bot.md](modules/test-bot.md) |
 | **Module 2: Frontend Producer** | Web app embedding OpenSnowcat JS tracker + Simple Collector reporter | [modules/frontend-producer.md](modules/frontend-producer.md) |
 | **Module 3: Backend Producer** | API service emitting OpenSnowcat server events + Simple Collector reporter | [modules/backend-producer.md](modules/backend-producer.md) |
-| **Module 4: Simple Collector** | Audit HTTP service appending `event_id, timestamp, source` to `events.csv` | [modules/simple-collector.md](modules/simple-collector.md) |
+| **Module 4: Simple Collector** | Audit HTTP service appending `event_id, timestamp, source, event_type, app_id, user_id` to `events.csv` | [modules/simple-collector.md](modules/simple-collector.md) |
 | **Container Standards** | Service Dockerfiles & container standards | [modules/docker.md](modules/docker.md) |
 | **Docker Compose Orchestration** | Multi-service orchestration & execution profiles | [modules/docker-compose.md](modules/docker-compose.md) |
 
@@ -88,7 +88,7 @@ Detailed architectural and implementation specifications for each module are doc
 - Automated runner that executes test scenarios.
 - **Frontend Controller:** Drives a headless browser (e.g., Playwright or Puppeteer) to interact with the Frontend UI.
 - **Backend Requester:** Issues direct HTTP calls to the Backend endpoints.
-- Configurable scenario parameters: iteration counts, concurrency, delays/pacing.
+- Configurable scenario parameters: iteration counts, concurrency, delays/pacing, and per-run `--config` file. Frontend and Backend tracking identities (`FRONTEND_APP_ID`, `BACKEND_APP_ID`, `FRONTEND_USER_ID`, `BACKEND_USER_ID`) are configured strictly via environment variables.
 - *Full specification:* [modules/test-bot.md](modules/test-bot.md)
 
 ### Module 2: [Frontend Producer (Web Application)](modules/frontend-producer.md)
@@ -118,14 +118,14 @@ Detailed architectural and implementation specifications for each module are doc
 
 ### Module 4: [Simple Collector Service](modules/simple-collector.md)
 - Lightweight, high-performance audit HTTP service built with **Fastify** running on **Node.js 26**.
-- Exposes endpoint: `POST /collect` receiving `{ event_id, timestamp, source, event_type }`.
+- Exposes endpoint: `POST /collect` receiving `{ event_id, timestamp, source, event_type, app_id, user_id }`.
 - Persists events **strictly sequentially** using an async FIFO queue in **append-only** mode.
 - Output location configurable via the `CSV_FILE_PATH` environment variable (defaults to `./data/events.csv`).
 - Appends rows directly to the CSV:
   ```csv
-  event_id,timestamp,source,event_type
-  c1a2b3c4-d5e6-7890-abcd-ef1234567890,2026-10-11T14:30:00.123Z,backend,backend_api
-  d2e3f4a5-b6c7-8901-cdef-1234567890ab,2026-10-11T14:30:01.456Z,frontend,page_view
+  event_id,timestamp,source,event_type,app_id,user_id
+  c1a2b3c4-d5e6-7890-abcd-ef1234567890,2026-10-11T14:30:00.123Z,backend,backend_api,backend-producer,user-1
+  d2e3f4a5-b6c7-8901-cdef-1234567890ab,2026-10-11T14:30:01.456Z,frontend,page_view,frontend-producer,user-1
   ```
 - *Full specification:* [modules/simple-collector.md](modules/simple-collector.md)
 
@@ -156,7 +156,9 @@ opensnowcat-events-test/
 │   └── test-bot/                      # Playwright Automated Runner (CLI / Port 6000)
 │
 ├── data/                              # Host-mounted volume directory (stores events.csv)
+├── config/                            # Sample per-run JSON config files (e.g. run.example.json)
 ├── test/                              # Local OpenSnowcat Collector (Docker + Node emulator on :8080)
+├── .env.example                       # Shared root env var template (app_id, user_id, bot params)
 ├── docker-compose.yml                 # Multi-service Docker Compose orchestration
 └── package.json                       # Root monorepo scripts & orchestration commands
 ```
@@ -185,7 +187,7 @@ npm run snowcat
 # Start OpenSnowcat (:8080), Simple Collector (:5000), Backend Producer (:4000), and Frontend Producer (:3000) locally
 npm run dev
 
-# Execute Test Bot against running local services
+# Execute Test Bot against running local services (or pass --config config/run.example.json)
 npm run bot -- --iterations 10 --concurrency 2
 
 # Start all 4 services (including OpenSnowcat :8080) in background, wait for health checks, and run Test Bot E2E locally

@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createCli, parseOptions, runCli } from '../../src/index.js';
 import type { Runner } from '../../src/runner.js';
@@ -20,6 +23,7 @@ describe('CLI (index.ts)', () => {
       const program = createCli();
       const optionNames = program.options.map((opt) => opt.attributeName());
 
+      expect(optionNames).toContain('config');
       expect(optionNames).toContain('frontendUrl');
       expect(optionNames).toContain('backendUrl');
       expect(optionNames).toContain('simpleCollectorUrl');
@@ -45,6 +49,7 @@ describe('CLI (index.ts)', () => {
       delete process.env.CLOSE_DELAY_MS;
       delete process.env.MODE;
       delete process.env.HEADLESS;
+      delete process.env.BOT_CONFIG;
 
       const opts = parseOptions([]);
 
@@ -169,6 +174,37 @@ describe('CLI (index.ts)', () => {
       expect(() => parseOptions(['--close-delay-ms', 'abc'])).toThrow(
         /Invalid close-delay-ms/
       );
+    });
+
+    it('should load --config file with CLI > config file > env > default precedence', async () => {
+      delete process.env.MODE;
+      delete process.env.HEADLESS;
+      delete process.env.BOT_CONFIG;
+      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cli-cfg-'));
+      try {
+        const cfgFile = path.join(tmpDir, 'run.json');
+        await fs.writeFile(
+          cfgFile,
+          JSON.stringify({
+            iterations: 42,
+            delay_ms: 99
+          }),
+          'utf-8'
+        );
+
+        process.env.ITERATIONS = '999';
+        process.env.DELAY_MS = '500';
+
+        const opts = parseOptions([
+          '--config', cfgFile,
+          '--delay-ms', '15'
+        ]);
+
+        expect(opts.iterations).toBe(42);
+        expect(opts.delayMs).toBe(15);
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
     });
   });
 

@@ -1,11 +1,16 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+export const CSV_HEADER = 'event_id,timestamp,source,event_type,app_id,user_id\n';
+export const DEFAULT_USER_ID = 'user-not-defined';
+
 export interface EventRecord {
   event_id: string;
   timestamp: string;
   source: 'frontend' | 'backend';
   event_type: string;
+  app_id: string;
+  user_id?: string | null;
 }
 
 export interface CollectorStats {
@@ -41,8 +46,7 @@ export class CsvWriterService {
       await fs.access(this.filePath);
     } catch {
       // File does not exist: write header row
-      const header = 'event_id,timestamp,source,event_type\n';
-      await fs.writeFile(this.filePath, header, { encoding: 'utf-8', flag: 'wx' });
+      await fs.writeFile(this.filePath, CSV_HEADER, { encoding: 'utf-8', flag: 'wx' });
     }
 
     this.isInitialized = true;
@@ -97,7 +101,9 @@ export class CsvWriterService {
       sanitize(record.event_id),
       sanitize(record.timestamp),
       sanitize(record.source),
-      sanitize(record.event_type)
+      sanitize(record.event_type),
+      sanitize(record.app_id),
+      sanitize(record.user_id || DEFAULT_USER_ID)
     ].join(',') + '\n';
   }
 
@@ -111,8 +117,7 @@ export class CsvWriterService {
           const dir = path.dirname(this.filePath);
           await fs.mkdir(dir, { recursive: true });
 
-          const header = 'event_id,timestamp,source,event_type\n';
-          await fs.writeFile(this.filePath, header, { encoding: 'utf-8' });
+          await fs.writeFile(this.filePath, CSV_HEADER, { encoding: 'utf-8' });
 
           this.totalRecorded = 0;
           this.frontendEvents = 0;

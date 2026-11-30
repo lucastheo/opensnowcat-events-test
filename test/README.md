@@ -35,5 +35,5 @@ docker compose up
 - `POST http://localhost:8080/com.snowplowanalytics.snowplow/tp2` — Receives batched OpenSnowcat tracker payloads from Frontend and Backend producers.
 - `GET http://localhost:8080/i` — Receives GET pixel tracking events.
 - `GET http://localhost:8080/health` — Liveness probe (`200 OK`).
-- `GET http://localhost:8080/stats` — Returns total received events, breakdown by `frontend-producer` vs `backend-producer`, and event metadata (`eid`, `e`, `aid`, `dtm`).
+- `GET http://localhost:8080/stats` — Returns total received events, breakdown by `FRONTEND_APP_ID` (default `frontend-producer`) vs `BACKEND_APP_ID` (default `backend-producer`), and event metadata (`eid`, `e`, `aid`, `uid`, `dtm`).
 - `POST http://localhost:8080/reset` — Clears recorded in-memory events.

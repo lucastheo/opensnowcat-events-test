@@ -91,7 +91,7 @@ Starts all services, waits for health checks, and triggers the Test Bot automati
 docker compose --profile full-test up --build
 ```
 
-### 6.3 On-Demand Bot Run with Custom Parameters
+### 6.3 On-Demand Bot Run with Custom Parameters & Configs
 ```bash
 docker compose run --rm test-bot npx tsx src/index.ts \
   --frontend-url http://frontend-producer:3000 \
@@ -99,6 +99,15 @@ docker compose run --rm test-bot npx tsx src/index.ts \
   --iterations 500 \
   --concurrency 5 \
   --delay-ms 20
+```
+
+Or pass a per-run JSON/env file mounted at `/app/config` (`./config` is mounted read-only into `test-bot`), or switch container-level defaults across runs without rebuilding `frontend-producer` using `--env-file`:
+```bash
+# Using a per-run bot config file
+docker compose run --rm test-bot npx tsx src/index.ts --config /app/config/run.example.json
+
+# Using a per-run .env file (frontend-producer injects /env-config.js at container startup)
+docker compose --env-file run-2.env --profile full-test up
 ```
 
 ### 6.4 Teardown

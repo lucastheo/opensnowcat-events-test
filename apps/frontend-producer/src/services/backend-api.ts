@@ -1,4 +1,4 @@
-import { VITE_BACKEND_URL } from '@/config/env';
+import { getFrontendConfig } from '@/config/env';
 
 export class BackendApiError extends Error {
   public readonly status: number;
@@ -38,7 +38,8 @@ export interface DiceResponse {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const url = `${VITE_BACKEND_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  const cfg = getFrontendConfig();
+  const url = `${cfg.backendUrl}${path.startsWith('/') ? path : `/${path}`}`;
 
   let response: Response;
   try {

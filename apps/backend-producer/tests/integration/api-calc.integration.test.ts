@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/calc/route';
 import { CalcResponseSchema } from '@/app/api/calc/schema';
@@ -23,8 +23,16 @@ vi.mock('@/external/simple-collector.client', () => ({
 }));
 
 describe('Integration Test: POST /api/calc Full Flow', () => {
+  const originalBackendAppId = process.env.BACKEND_APP_ID;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env.BACKEND_APP_ID;
+  });
+
+  afterEach(() => {
+    if (originalBackendAppId === undefined) delete process.env.BACKEND_APP_ID;
+    else process.env.BACKEND_APP_ID = originalBackendAppId;
   });
 
   const operations = [
@@ -74,7 +82,9 @@ describe('Integration Test: POST /api/calc Full Flow', () => {
           event_id: expect.any(String),
           timestamp: expect.any(String),
           source: 'backend',
-          event_type: 'backend_api'
+          event_type: 'backend_api',
+          app_id: 'backend-producer',
+          user_id: null
         })
       );
 
@@ -106,5 +116,35 @@ describe('Integration Test: POST /api/calc Full Flow', () => {
 
     expect(openSnowcatClient.emitStructuredEvent).not.toHaveBeenCalled();
     expect(simpleCollectorClient.record).not.toHaveBeenCalled();
+  });
+
+  it('resolves app_id from BACKEND_APP_ID and user_id from BACKEND_USER_ID env, ignoring X-App-Id and X-User-Id headers', async () => {
+    process.env.BACKEND_APP_ID = 'env-backend-run';
+    process.env.BACKEND_USER_ID = 'env-backend-user';
+
+    const req = new NextRequest('http://localhost:4000/api/calc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-App-Id': 'ignored-header-app',
+        'X-User-Id': 'ignored-header-user'
+      },
+      body: JSON.stringify({ a: 2, b: 3, operator: '+' })
+    });
+
+    const response = await POST(req);
+    expect(response.status).toBe(200);
+
+    expect(openSnowcatClient.emitStructuredEvent).toHaveBeenCalledWith(
+      expect.not.objectContaining({
+        userId: expect.anything()
+      })
+    );
+    expect(simpleCollectorClient.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        app_id: 'env-backend-run',
+        user_id: 'env-backend-user'
+      })
+    );
   });
 });

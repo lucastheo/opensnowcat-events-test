@@ -21,11 +21,11 @@ describe('buildApp', () => {
 
   it('initializes the CSV and registers all routes', async () => {
     const app = await buildApp(config);
-    expect(await fs.readFile(config.csvFilePath, 'utf-8')).toBe('event_id,timestamp,source,event_type\n');
+    expect(await fs.readFile(config.csvFilePath, 'utf-8')).toBe('event_id,timestamp,source,event_type,app_id,user_id\n');
     expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
     const c = await app.inject({
       method: 'POST', url: '/collect',
-      payload: { event_id: 'e', timestamp: 't', source: 'backend', event_type: 'x' },
+      payload: { event_id: 'e', timestamp: 't', source: 'backend', event_type: 'x', app_id: 'backend-producer' },
     });
     expect(c.statusCode).toBe(201);
     expect((await app.inject({ method: 'GET', url: '/stats' })).json().total_recorded).toBe(1);

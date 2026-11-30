@@ -6,7 +6,7 @@ import { FastifyInstance } from 'fastify';
 import { buildApp } from '../../src/app.js';
 import { AppConfig } from '../../src/config/env.js';
 
-const HEADER = 'event_id,timestamp,source,event_type';
+const HEADER = 'event_id,timestamp,source,event_type,app_id,user_id';
 
 describe('Simple Collector API Integration', () => {
   let app: FastifyInstance | undefined;
@@ -14,11 +14,18 @@ describe('Simple Collector API Integration', () => {
   let csvPath: string;
   let config: AppConfig;
 
-  const makeEvent = (i: number, source: 'frontend' | 'backend' = i % 2 === 0 ? 'frontend' : 'backend') => ({
+  const makeEvent = (
+    i: number,
+    source: 'frontend' | 'backend' = i % 2 === 0 ? 'frontend' : 'backend',
+    app_id = source === 'frontend' ? 'frontend-producer' : 'backend-producer',
+    user_id = 'test-user'
+  ) => ({
     event_id: `evt-${i}`,
     timestamp: '2026-10-11T15:00:00.000Z',
     source,
     event_type: 'batch_test',
+    app_id,
+    user_id,
   });
 
   const readLines = async (): Promise<string[]> =>
@@ -55,6 +62,8 @@ describe('Simple Collector API Integration', () => {
       timestamp: '2026-10-11T15:00:00.000Z',
       source: 'backend',
       event_type: 'backend_api',
+      app_id: 'backend-run-1',
+      user_id: 'user-42',
     };
 
     const response = await app!.inject({ method: 'POST', url: '/collect', payload });
@@ -65,7 +74,9 @@ describe('Simple Collector API Integration', () => {
     const lines = await readLines();
     expect(lines).toHaveLength(2);
     expect(lines[0]).toBe(HEADER);
-    expect(lines[1]).toBe(`${payload.event_id},${payload.timestamp},backend,backend_api`);
+    expect(lines[1]).toBe(
+      `${payload.event_id},${payload.timestamp},backend,backend_api,backend-run-1,user-42`
+    );
   });
 
   it('rejects invalid source with 400 and does not write', async () => {
@@ -161,7 +172,7 @@ describe('Simple Collector API Integration', () => {
     const ids = new Set<string>();
     for (const line of lines.slice(1)) {
       const cols = line.split(',');
-      expect(cols).toHaveLength(4);
+      expect(cols).toHaveLength(6);
       expect(cols[1]).toBe('2026-10-11T15:00:00.000Z');
       expect(cols[3]).toBe('batch_test');
       ids.add(cols[0]);
@@ -200,9 +211,33 @@ describe('Simple Collector API Integration', () => {
     expect(post.headers['access-control-allow-origin']).toBe('*');
   });
 
+  it('distinguishes multiple test runs by app_id and user_id in CSV', async () => {
+    await app!.inject({
+      method: 'POST',
+      url: '/collect',
+      payload: makeEvent(1, 'frontend', 'fe-run-a', 'user-a'),
+    });
+    await app!.inject({
+      method: 'POST',
+      url: '/collect',
+      payload: makeEvent(2, 'backend', 'be-run-b', 'user-b'),
+    });
+    await app!.inject({
+      method: 'POST',
+      url: '/collect',
+      payload: { ...makeEvent(3, 'backend', 'be-run-c'), user_id: null },
+    });
+
+    const lines = await readLines();
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toBe('evt-1,2026-10-11T15:00:00.000Z,frontend,batch_test,fe-run-a,user-a');
+    expect(lines[2]).toBe('evt-2,2026-10-11T15:00:00.000Z,backend,batch_test,be-run-b,user-b');
+    expect(lines[3]).toBe('evt-3,2026-10-11T15:00:00.000Z,backend,batch_test,be-run-c,user-not-defined');
+  });
+
   it('preserves a pre-existing CSV on app start', async () => {
     await app!.close();
-    const existing = `${HEADER}\nold-1,2026-01-01T00:00:00.000Z,frontend,old_event\n`;
+    const existing = `${HEADER}\nold-1,2026-01-01T00:00:00.000Z,frontend,old_event,frontend-producer,old-user\n`;
     await fs.writeFile(csvPath, existing, 'utf-8');
 
     app = await buildApp(config);
@@ -211,7 +246,7 @@ describe('Simple Collector API Integration', () => {
     await app.inject({ method: 'POST', url: '/collect', payload: makeEvent(1) });
     const lines = await readLines();
     expect(lines).toHaveLength(3);
-    expect(lines[1]).toBe('old-1,2026-01-01T00:00:00.000Z,frontend,old_event');
-    expect(lines[2]).toBe('evt-1,2026-10-11T15:00:00.000Z,backend,batch_test');
+    expect(lines[1]).toBe('old-1,2026-01-01T00:00:00.000Z,frontend,old_event,frontend-producer,old-user');
+    expect(lines[2]).toBe('evt-1,2026-10-11T15:00:00.000Z,backend,batch_test,backend-producer,test-user');
   });
 });

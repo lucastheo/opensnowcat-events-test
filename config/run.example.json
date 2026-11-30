@@ -1,0 +1,6 @@
+{
+  "iterations": 25,
+  "concurrency": 2,
+  "delay_ms": 50,
+  "mode": "both"
+}

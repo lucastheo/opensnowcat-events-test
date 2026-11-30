@@ -4,12 +4,20 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CsvWriterService, EventRecord } from '../../src/services/csv-writer.service.js';
 
-const HEADER = 'event_id,timestamp,source,event_type\n';
-const rec = (i: number, source: EventRecord['source'] = 'frontend', event_type = 'page_view'): EventRecord => ({
+const HEADER = 'event_id,timestamp,source,event_type,app_id,user_id\n';
+const rec = (
+  i: number,
+  source: EventRecord['source'] = 'frontend',
+  event_type = 'page_view',
+  app_id = source === 'frontend' ? 'frontend-producer' : 'backend-producer',
+  user_id?: string | null
+): EventRecord => ({
   event_id: 'id-' + i,
   timestamp: '2026-01-01T00:00:00.000Z',
   source,
   event_type,
+  app_id,
+  ...(user_id !== undefined ? { user_id } : {}),
 });
 
 describe('CsvWriterService', () => {
@@ -41,8 +49,20 @@ describe('CsvWriterService', () => {
   });
 
   it('appends a row and lazily initializes', async () => {
-    await svc.append(rec(1));
-    expect(await fs.readFile(file, 'utf-8')).toBe(HEADER + 'id-1,2026-01-01T00:00:00.000Z,frontend,page_view\n');
+    await svc.append(rec(1, 'frontend', 'page_view', 'frontend-producer', 'user-1'));
+    expect(await fs.readFile(file, 'utf-8')).toBe(
+      HEADER + 'id-1,2026-01-01T00:00:00.000Z,frontend,page_view,frontend-producer,user-1\n'
+    );
+  });
+
+  it('normalizes omitted, null, or empty user_id to user-not-defined', async () => {
+    await svc.append(rec(1, 'frontend', 'page_view', 'fe-app'));
+    await svc.append(rec(2, 'backend', 'backend_api', 'be-app', null));
+    await svc.append(rec(3, 'backend', 'backend_api', 'be-app', ''));
+    const lines = (await fs.readFile(file, 'utf-8')).split('\n');
+    expect(lines[1]).toBe('id-1,2026-01-01T00:00:00.000Z,frontend,page_view,fe-app,user-not-defined');
+    expect(lines[2]).toBe('id-2,2026-01-01T00:00:00.000Z,backend,backend_api,be-app,user-not-defined');
+    expect(lines[3]).toBe('id-3,2026-01-01T00:00:00.000Z,backend,backend_api,be-app,user-not-defined');
   });
 
   it('keeps order for concurrent appends', async () => {
@@ -55,11 +75,11 @@ describe('CsvWriterService', () => {
   });
 
   it('escapes commas and quotes', async () => {
-    await svc.append(rec(1, 'backend', 'a,b'));
+    await svc.append(rec(1, 'backend', 'a,b', 'app,1', 'u"1'));
     await svc.append(rec(2, 'backend', 'say "hi"'));
     const lines = (await fs.readFile(file, 'utf-8')).split('\n');
-    expect(lines[1]).toBe('id-1,2026-01-01T00:00:00.000Z,backend,"a,b"');
-    expect(lines[2]).toBe('id-2,2026-01-01T00:00:00.000Z,backend,"say ""hi"""');
+    expect(lines[1]).toBe('id-1,2026-01-01T00:00:00.000Z,backend,"a,b","app,1","u""1"');
+    expect(lines[2]).toBe('id-2,2026-01-01T00:00:00.000Z,backend,"say ""hi""",backend-producer,user-not-defined');
   });
 
   it('encloses strings containing newlines in double quotes', async () => {
@@ -102,7 +122,7 @@ describe('CsvWriterService', () => {
     spy.mockRestore();
     await svc.append(rec(2));
     expect(svc.getStats().total_recorded).toBe(1);
-    expect(await fs.readFile(file, 'utf-8')).toBe(HEADER + 'id-2,2026-01-01T00:00:00.000Z,frontend,page_view\n');
+    expect(await fs.readFile(file, 'utf-8')).toBe(HEADER + 'id-2,2026-01-01T00:00:00.000Z,frontend,page_view,frontend-producer,user-not-defined\n');
   });
 
   it('rejects reset on failure and keeps queue healthy', async () => {

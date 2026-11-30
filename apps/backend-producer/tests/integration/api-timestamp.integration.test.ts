@@ -79,7 +79,9 @@ describe('Integration Test: POST /api/timestamp Full Flow', () => {
           event_id: expect.any(String),
           timestamp: expect.any(String),
           source: 'backend',
-          event_type: 'backend_api'
+          event_type: 'backend_api',
+          app_id: 'backend-producer',
+          user_id: null
         })
       );
 

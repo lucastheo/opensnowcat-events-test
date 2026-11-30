@@ -218,4 +218,20 @@ describe('ApiController', () => {
     expect(allRes.results.excuse.success).toBe(true);
     expect(allRes.results.dice.success).toBe(false);
   });
+
+  it('does not send X-App-Id or X-User-Id tracking headers on backend requests', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ result: 15 }),
+    });
+
+    const controller = new ApiController({
+      backendUrl: 'http://localhost:4000',
+      fetch: mockFetch as unknown as typeof fetch,
+    });
+    await controller.executeCalc();
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty('X-App-Id');
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty('X-User-Id');
+  });
 });

@@ -27,6 +27,7 @@ describe('BrowserController', () => {
 
     mockContext = {
       newPage: vi.fn().mockResolvedValue(mockPage as Page),
+      addInitScript: vi.fn().mockResolvedValue(undefined),
       route: vi.fn().mockImplementation((pattern, handler) => {
         routes.push({ pattern, handler });
         return Promise.resolve();
@@ -115,6 +116,7 @@ describe('BrowserController', () => {
     expect(mockRoute.continue).toHaveBeenCalledWith({
       url: 'http://backend-producer:4000/api/calc',
     });
+    expect(mockContext.addInitScript).not.toHaveBeenCalled();
   });
 
   it('should execute a full cycle across all 4 service pages and reuse the same page across iterations', async () => {

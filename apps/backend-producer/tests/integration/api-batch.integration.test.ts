@@ -88,6 +88,8 @@ describe('Integration Test: POST /api/batch Full Flow', () => {
       expect(matchingScCall![0].timestamp).toBe(oscResult.timestamp);
       expect(matchingScCall![0].source).toBe('backend');
       expect(matchingScCall![0].event_type).toBe('backend_batch');
+      expect(matchingScCall![0].app_id).toBe('backend-producer');
+      expect(matchingScCall![0].user_id).toBeNull();
     }
 
     // 8. Verify sequential flow per emission: OpenSnowcat is invoked before Simple Collector

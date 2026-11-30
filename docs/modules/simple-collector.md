@@ -8,6 +8,8 @@ When the **Frontend Producer** or **Backend Producer** dispatches an event to Op
 - `timestamp`: Event creation timestamp (ISO-8601 UTC).
 - `source`: Producer origin (`"frontend"` or `"backend"`).
 - `event_type`: Specific event type (e.g., `"page_view"`, `"struct_event"`, `"self_describing"`, `"backend_api"`).
+- `app_id`: Producer application identifier (e.g., `"frontend-producer"`, `"backend-producer"`, or per-run override).
+- `user_id`: Optional user identifier (`string | null`; normalized to `"user-not-defined"` when `null`, omitted, or empty).
 
 The Simple Collector writes these events **strictly sequentially** to an **append-only** CSV file specified by an environment variable (`CSV_FILE_PATH`). The resulting CSV file serves as the definitive reference list of all events that were transmitted into the OpenSnowcat infrastructure.
 
@@ -116,12 +118,12 @@ Implemented in [`src/config/env.ts`](../../apps/simple-collector/src/config/env.
 The CSV file uses UTF-8 encoding, standard comma delimiter (`,`), double-quote escaping, and newline (`\n`) row delimiters:
 
 ```csv
-event_id,timestamp,source,event_type
+event_id,timestamp,source,event_type,app_id,user_id
 ```
 
 ### 5.2 Header Initialization & Append-Only Rule
 - **Initialization:** When the service boots or writes its first row, it checks if the target CSV file already exists.
-  - If the file **does not exist**, the parent directory is created recursively (`fs.mkdir(dir, { recursive: true })`), and the header line is written: `event_id,timestamp,source,event_type\n`.
+  - If the file **does not exist**, the parent directory is created recursively (`fs.mkdir(dir, { recursive: true })`), and the header line is written: `event_id,timestamp,source,event_type,app_id,user_id\n`.
   - If the file **already exists**, it is left untouched; no header is prepended and existing lines are preserved.
 - **Append-Only Mode:** Every recorded event is appended directly to the end of the file using append flags (`flag: 'a'`).
 
@@ -133,11 +135,11 @@ To ensure uncorrupted CSV data even if arbitrary strings are passed:
 
 ### 5.4 Example Output (`events.csv`)
 ```csv
-event_id,timestamp,source,event_type
-c1a2b3c4-d5e6-7890-abcd-ef1234567890,2026-10-11T14:30:00.123Z,backend,backend_api
-d2e3f4a5-b6c7-8901-cdef-1234567890ab,2026-10-11T14:30:00.245Z,frontend,page_view
-e3f4a5b6-c7d8-9012-def0-2345678901bc,2026-10-11T14:30:00.312Z,frontend,struct_event
-f4a5b6c7-d8e9-0123-ef01-3456789012cd,2026-10-11T14:30:00.315Z,frontend,self_describing
+event_id,timestamp,source,event_type,app_id,user_id
+c1a2b3c4-d5e6-7890-abcd-ef1234567890,2026-10-11T14:30:00.123Z,backend,backend_api,backend-producer,user-1
+d2e3f4a5-b6c7-8901-cdef-1234567890ab,2026-10-11T14:30:00.245Z,frontend,page_view,frontend-producer,user-1
+e3f4a5b6-c7d8-9012-def0-2345678901bc,2026-10-11T14:30:00.312Z,frontend,struct_event,frontend-producer,user-1
+f4a5b6c7-d8e9-0123-ef01-3456789012cd,2026-10-11T14:30:00.315Z,frontend,self_describing,frontend-producer,user-1
 ```
 
 ---
@@ -156,12 +158,14 @@ Endpoint called by Frontend and Backend producers for every emitted event.
   {
     "body": {
       "type": "object",
-      "required": ["event_id", "timestamp", "source", "event_type"],
+      "required": ["event_id", "timestamp", "source", "event_type", "app_id"],
       "properties": {
         "event_id": { "type": "string", "minLength": 1 },
         "timestamp": { "type": "string", "minLength": 1 },
         "source": { "type": "string", "enum": ["frontend", "backend"] },
-        "event_type": { "type": "string", "minLength": 1 }
+        "event_type": { "type": "string", "minLength": 1 },
+        "app_id": { "type": "string", "minLength": 1 },
+        "user_id": { "type": ["string", "null"] }
       },
       "additionalProperties": false
     }
@@ -173,7 +177,9 @@ Endpoint called by Frontend and Backend producers for every emitted event.
     "event_id": "c1a2b3c4-d5e6-7890-abcd-ef1234567890",
     "timestamp": "2026-10-11T14:30:00.123Z",
     "source": "frontend",
-    "event_type": "struct_event"
+    "event_type": "struct_event",
+    "app_id": "frontend-producer",
+    "user_id": "user-1"
   }
   ```
 - **Responses:**
@@ -312,7 +318,7 @@ npm run dev
 | Requirement | Implementation Mechanism |
 |---|---|
 | **Runtime & Framework** | Node.js 26 + Fastify v5+ for maximum throughput and minimal resource usage. |
-| **API Purpose** | Exposes `POST /collect` receiving `{ event_id, timestamp, source, event_type }` and writes rows. |
+| **API Purpose** | Exposes `POST /collect` receiving `{ event_id, timestamp, source, event_type, app_id, user_id }` and writes rows. |
 | **Sequential Appending** | In-memory FIFO Promise queue ensuring serialized, non-overlapping writes to disk. |
 | **Append-Only Mode** | Uses `fs.appendFile` (`flag: 'a'`), preserving all existing data and never overwriting. |
 | **Configurable File Path** | Environment variable `CSV_FILE_PATH` (defaults to `./data/events.csv`), directory created recursively. |
