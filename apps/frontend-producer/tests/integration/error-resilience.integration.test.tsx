@@ -7,7 +7,8 @@ vi.mock('@snowplow/browser-tracker', () => ({
   newTracker: vi.fn(),
   trackPageView: vi.fn(),
   trackStructEvent: vi.fn(),
-  trackSelfDescribingEvent: vi.fn()
+  trackSelfDescribingEvent: vi.fn(),
+  setUserId: vi.fn()
 }));
 
 describe('Network and API Error Resilience - End-to-End Integration', () => {

@@ -1,5 +1,5 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as snowplowSdk from '@snowplow/browser-tracker';
 import { renderApp } from './test-router';
 import { eventEmitter } from '@/tracker/event-emitter';
@@ -9,7 +9,8 @@ vi.mock('@snowplow/browser-tracker', () => ({
   newTracker: vi.fn(),
   trackPageView: vi.fn(),
   trackStructEvent: vi.fn(),
-  trackSelfDescribingEvent: vi.fn()
+  trackSelfDescribingEvent: vi.fn(),
+  setUserId: vi.fn()
 }));
 
 interface CollectorCall {
@@ -17,11 +18,14 @@ interface CollectorCall {
   timestamp: string;
   source: string;
   event_type: string;
+  app_id: string;
+  user_id: string | null;
 }
 
 interface BackendCall {
   url: string;
   method: string;
+  headers?: HeadersInit;
   body: unknown;
 }
 
@@ -31,6 +35,7 @@ describe('Calculator Service - End-to-End Integration', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    delete window.__SNOWCAT_ENV__;
     eventEmitter.resetSessionEventCount();
     eventEmitter.setEventMode('both');
     backendCalls = [];
@@ -56,6 +61,7 @@ describe('Calculator Service - End-to-End Integration', () => {
         backendCalls.push({
           url: urlStr,
           method: init?.method || 'GET',
+          headers: init?.headers,
           body: payload
         });
 
@@ -127,11 +133,15 @@ describe('Calculator Service - End-to-End Integration', () => {
 
     expect(structPing).toBeDefined();
     expect(structPing.source).toBe('frontend');
+    expect(structPing.app_id).toBe('frontend-producer');
+    expect(structPing.user_id).toBeNull();
     expect(structPing.event_id).toMatch(/^[0-9a-f-]{36}$/i);
     expect(Date.parse(structPing.timestamp)).not.toBeNaN();
 
     expect(sdPing).toBeDefined();
     expect(sdPing.source).toBe('frontend');
+    expect(sdPing.app_id).toBe('frontend-producer');
+    expect(sdPing.user_id).toBeNull();
     expect(sdPing.event_id).toMatch(/^[0-9a-f-]{36}$/i);
     expect(Date.parse(sdPing.timestamp)).not.toBeNaN();
 
@@ -181,5 +191,38 @@ describe('Calculator Service - End-to-End Integration', () => {
     });
 
     expect(backendCalls[0].body).toEqual({ a: 7, b: 6, operator: '*' });
+  });
+
+  afterEach(() => {
+    delete window.__SNOWCAT_ENV__;
+  });
+
+  it('applies __SNOWCAT_ENV__ app_id and user_id to collector pings without forwarding tracking headers', async () => {
+    window.__SNOWCAT_ENV__ = {
+      FRONTEND_APP_ID: 'fe-env-42',
+      FRONTEND_USER_ID: 'user-42'
+    };
+
+    renderApp('/calc');
+
+    await waitFor(() => {
+      expect(collectorCalls.some((c) => c.event_type === 'page_view')).toBe(true);
+    });
+
+    fireEvent.click(screen.getByTestId('btn-calc-submit'));
+
+    await waitFor(() => {
+      expect(backendCalls).toHaveLength(1);
+    });
+    expect(backendCalls[0].headers).not.toHaveProperty('X-App-Id');
+    expect(backendCalls[0].headers).not.toHaveProperty('X-User-Id');
+
+    await waitFor(() => {
+      expect(collectorCalls).toHaveLength(3);
+    });
+    for (const call of collectorCalls) {
+      expect(call.app_id).toBe('fe-env-42');
+      expect(call.user_id).toBe('user-42');
+    }
   });
 });

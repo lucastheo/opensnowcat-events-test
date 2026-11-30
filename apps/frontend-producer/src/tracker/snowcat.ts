@@ -3,10 +3,11 @@ import {
   trackPageView,
   trackStructEvent,
   trackSelfDescribingEvent,
+  setUserId,
   type BrowserTracker,
   type SelfDescribingJson
 } from '@snowplow/browser-tracker';
-import { VITE_OPENSNOWCAT_URL } from '@/config/env';
+import { getFrontendConfig } from '@/config/env';
 
 export const ANYTHING_A_SCHEMA = 'iglu:com.snowplowanalytics.iglu/anything-a/jsonschema/1-0-0';
 
@@ -97,17 +98,24 @@ function executeTrack<T>(
 /**
  * Initialize OpenSnowcat browser tracker instance.
  */
-export function initSnowcatTracker(endpoint: string = VITE_OPENSNOWCAT_URL): BrowserTracker | undefined {
+export function initSnowcatTracker(endpoint?: string): BrowserTracker | undefined {
   if (trackerInstance) {
     return trackerInstance;
   }
 
+  const cfg = getFrontendConfig();
+  const resolvedEndpoint = endpoint ?? cfg.openSnowcatUrl;
+
   try {
-    trackerInstance = newTracker('opensnowcat', endpoint, {
-      appId: 'frontend-producer',
+    trackerInstance = newTracker('opensnowcat', resolvedEndpoint, {
+      appId: cfg.frontendAppId,
       bufferSize: 1,
       plugins: [customEventIdPlugin]
     }) ?? null;
+
+    if (cfg.frontendUserId) {
+      setUserId(cfg.frontendUserId);
+    }
 
     return trackerInstance ?? undefined;
   } catch (error) {

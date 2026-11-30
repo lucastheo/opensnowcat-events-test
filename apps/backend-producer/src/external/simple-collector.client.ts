@@ -1,8 +1,12 @@
+import { getBackendConfig } from '@/config/env';
+
 export interface SimpleCollectorRecord {
   event_id: string;
   timestamp: string;
   source: 'backend' | 'frontend';
   event_type: string;
+  app_id: string;
+  user_id?: string | null;
 }
 
 export class SimpleCollectorClient {
@@ -11,9 +15,7 @@ export class SimpleCollectorClient {
 
   constructor(collectorUrl?: string, timeoutMs: number = 5000) {
     this.collectorUrl = (
-      collectorUrl ||
-      process.env.SIMPLE_COLLECTOR_URL ||
-      'http://localhost:5000'
+      collectorUrl?.trim() || getBackendConfig().collectors.simpleCollectorUrl
     ).replace(/\/+$/, '');
     this.timeoutMs = timeoutMs;
   }

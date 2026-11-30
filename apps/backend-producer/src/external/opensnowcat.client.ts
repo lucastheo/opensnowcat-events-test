@@ -3,6 +3,7 @@ import {
   buildStructEvent,
   type Tracker
 } from '@snowplow/node-tracker';
+import { getBackendConfig } from '@/config/env';
 
 export interface StructuredEventParams {
   category: string;
@@ -17,13 +18,17 @@ export class OpenSnowcatClient {
   private collectorUrl: string;
   private timeoutMs: number;
 
-  constructor(collectorUrl?: string, timeoutMs: number = 5000) {
+  constructor(
+    collectorUrl?: string,
+    timeoutMs: number = 5000
+  ) {
+    const config = getBackendConfig();
     this.collectorUrl = (
-      collectorUrl ||
-      process.env.OPENSNOWCAT_COLLECTOR_URL ||
-      'http://localhost:8080'
+      collectorUrl?.trim() || config.collectors.openSnowcatUrl
     ).replace(/\/+$/, '');
     this.timeoutMs = timeoutMs;
+
+    const initialIdentity = config.tracking;
 
     let endpoint = 'localhost';
     let port: number | undefined = 8080;
@@ -47,7 +52,7 @@ export class OpenSnowcatClient {
     }
 
     this.tracker = newTracker(
-      { namespace: 'backend', appId: 'backend-producer' },
+      { namespace: 'backend', appId: initialIdentity.appId },
       {
         endpoint,
         port,
@@ -56,6 +61,10 @@ export class OpenSnowcatClient {
         connectionTimeout: this.timeoutMs
       }
     );
+
+    if (initialIdentity.userId) {
+      this.tracker.setUserId(initialIdentity.userId);
+    }
   }
 
   get endpoint(): string {
@@ -79,6 +88,8 @@ export class OpenSnowcatClient {
         property: params.property,
         value: params.value
       });
+
+      this.tracker.setUserId(getBackendConfig().tracking.userId ?? '');
 
       const payload = this.tracker.track(pb);
 

@@ -34,8 +34,8 @@ services:
     environment:
       - PORT=5000
       - HOST=0.0.0.0
-      - CSV_FILE_PATH=/app/data/events.csv
-      - CORS_ORIGIN=*
+      - CSV_FILE_PATH=${CSV_FILE_PATH:-/app/data/events.csv}
+      - CORS_ORIGIN=${CORS_ORIGIN:-*}
     volumes:
       # Mounts local ./data folder so events.csv persists directly on the host
       - ./data:/app/data
@@ -60,9 +60,11 @@ services:
       - "4000:4000"
     environment:
       - PORT=4000
-      - CORS_ORIGIN=*
-      - OPENSNOWCAT_COLLECTOR_URL=http://opensnowcat:8080
-      - SIMPLE_COLLECTOR_URL=http://simple-collector:5000
+      - CORS_ORIGIN=${CORS_ORIGIN:-*}
+      - OPENSNOWCAT_COLLECTOR_URL=${OPENSNOWCAT_COLLECTOR_URL:-http://opensnowcat:8080}
+      - SIMPLE_COLLECTOR_URL=${SIMPLE_COLLECTOR_URL:-http://simple-collector:5000}
+      - BACKEND_APP_ID=${BACKEND_APP_ID:-backend-producer}
+      - BACKEND_USER_ID=${BACKEND_USER_ID:-}
     depends_on:
       opensnowcat:
         condition: service_healthy
@@ -85,12 +87,20 @@ services:
       context: ./apps/frontend-producer
       dockerfile: Dockerfile
       args:
-        - VITE_BACKEND_URL=http://localhost:4000
-        - VITE_SIMPLE_COLLECTOR_URL=http://localhost:5000
-        - VITE_OPENSNOWCAT_URL=http://localhost:8080
+        - VITE_BACKEND_URL=${VITE_BACKEND_URL:-http://localhost:4000}
+        - VITE_SIMPLE_COLLECTOR_URL=${VITE_SIMPLE_COLLECTOR_URL:-http://localhost:5000}
+        - VITE_OPENSNOWCAT_URL=${VITE_OPENSNOWCAT_URL:-http://localhost:8080}
+        - VITE_FRONTEND_APP_ID=${FRONTEND_APP_ID:-frontend-producer}
+        - VITE_FRONTEND_USER_ID=${FRONTEND_USER_ID:-}
     container_name: frontend-producer
     ports:
       - "3000:3000"
+    environment:
+      - VITE_BACKEND_URL=${VITE_BACKEND_URL:-http://localhost:4000}
+      - VITE_SIMPLE_COLLECTOR_URL=${VITE_SIMPLE_COLLECTOR_URL:-http://localhost:5000}
+      - VITE_OPENSNOWCAT_URL=${VITE_OPENSNOWCAT_URL:-http://localhost:8080}
+      - FRONTEND_APP_ID=${FRONTEND_APP_ID:-frontend-producer}
+      - FRONTEND_USER_ID=${FRONTEND_USER_ID:-}
     depends_on:
       backend-producer:
         condition: service_healthy
@@ -116,12 +126,16 @@ services:
       - FRONTEND_URL=http://frontend-producer:3000
       - BACKEND_URL=http://backend-producer:4000
       - SIMPLE_COLLECTOR_URL=http://simple-collector:5000
-      - OPENSNOWCAT_URL=http://opensnowcat:8080
-      - ITERATIONS=100
-      - CONCURRENCY=2
-      - DELAY_MS=50
-      - MODE=both
-      - HEADLESS=true
+      - OPENSNOWCAT_URL=${OPENSNOWCAT_URL:-http://opensnowcat:8080}
+      - ITERATIONS=${ITERATIONS:-100}
+      - CONCURRENCY=${CONCURRENCY:-2}
+      - DELAY_MS=${DELAY_MS:-50}
+      - CLOSE_DELAY_MS=${CLOSE_DELAY_MS:-0}
+      - MODE=${MODE:-both}
+      - HEADLESS=${HEADLESS:-true}
+      - BOT_CONFIG=${BOT_CONFIG:-}
+    volumes:
+      - ./config:/app/config:ro
     depends_on:
       opensnowcat:
         condition: service_healthy

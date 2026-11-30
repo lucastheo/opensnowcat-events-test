@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { getBackendConfig } from '@/config/env';
 
 export const ALLOWED_METHODS = 'GET, POST, OPTIONS';
 export const ALLOWED_HEADERS = 'Content-Type, Authorization, X-Requested-With';
@@ -11,7 +12,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const origin = process.env.CORS_ORIGIN || '*';
+  const origin = getBackendConfig().cors.origin;
 
   if (request.method === 'OPTIONS') {
     return new NextResponse(null, {

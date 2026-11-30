@@ -65,6 +65,8 @@ apps/frontend-producer/
 ├── vite.config.ts
 ├── index.html
 ├── Dockerfile
+├── public/
+│   └── env-config.js                # Runtime container config stub (replaced at Nginx startup)
 ├── src/
 │   ├── main.tsx                     # Entrypoint & Router setup
 │   ├── App.tsx                      # App layout & navigation header
@@ -248,7 +250,7 @@ Follow the specific page files for event dispatching and payload shapes:
 
 ### 5.3 Audit Integration with Simple Collector
 
-For every emitted event (whether No-Schema or Self-Describing), a corresponding audit record (`event_id`, `timestamp`, `source: "frontend"`, `event_type`) is transmitted to the Simple Collector (`POST /collect`). Follow implementation in [`src/tracker/simple-collector.ts`](../../apps/frontend-producer/src/tracker/simple-collector.ts) and [`src/tracker/event-emitter.ts`](../../apps/frontend-producer/src/tracker/event-emitter.ts).
+For every emitted event (whether No-Schema or Self-Describing), a corresponding audit record (`event_id`, `timestamp`, `source: "frontend"`, `event_type`, `app_id`, `user_id`) is transmitted to the Simple Collector (`POST /collect`). Follow implementation in [`src/tracker/simple-collector.ts`](../../apps/frontend-producer/src/tracker/simple-collector.ts) and [`src/tracker/event-emitter.ts`](../../apps/frontend-producer/src/tracker/event-emitter.ts).
 
 > **Note on Event Mode:** The frontend UI includes an **Event Mode Toggle** (`#event-mode-select`) managed by [`src/tracker/event-emitter.ts`](../../apps/frontend-producer/src/tracker/event-emitter.ts):
 > - `both` (Default: fires both Structured and Self-Describing events on action)
@@ -295,6 +297,13 @@ Summary of interactive components and element identifiers across the 5 pages:
 | `VITE_BACKEND_URL` | `http://localhost:4000` | URL of the Backend Producer API service. |
 | `VITE_OPENSNOWCAT_COLLECTOR_URL` / `VITE_OPENSNOWCAT_URL` | `http://localhost:8080` | URL of the OpenSnowcat Stream Collector endpoint (supported interchangeably). |
 | `VITE_SIMPLE_COLLECTOR_URL` | `http://localhost:5000` | URL of the Simple Collector service. |
+| `FRONTEND_APP_ID` / `VITE_FRONTEND_APP_ID` | `frontend-producer` | OpenSnowcat `app_id` emitted by Frontend Producer. |
+| `FRONTEND_USER_ID` / `VITE_FRONTEND_USER_ID` | `null` | OpenSnowcat `user_id` emitted by Frontend Producer (normalized to `"user-not-defined"` in Simple Collector CSV when `null`). |
+
+> [!NOTE]
+> **Runtime & Per-Run Configuration:**
+> - **Docker Container Startup:** `Dockerfile` runs an entrypoint script (`/docker-entrypoint.d/40-env-config.sh`) that writes `/env-config.js` (`window.__SNOWCAT_ENV__`) from container environment variables on startup, so changing `.env` / `--env-file` values does not require rebuilding the image.
+> - **Environment-Only Identity:** `src/config/env.ts` resolves `frontendAppId` and `frontendUserId` strictly via environment variables (`window.__SNOWCAT_ENV__` > `import.meta.env` > defaults). Changing either requires restarting the container or reloading the page with updated environment configuration.
 
 > [!NOTE]
 > **Client Bundle Networking:**

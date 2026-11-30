@@ -25,8 +25,8 @@ const ROUTES = {
 };
 
 const APP_IDS = {
-  FRONTEND: 'frontend-producer',
-  BACKEND: 'backend-producer',
+  FRONTEND: process.env.FRONTEND_APP_ID || 'frontend-producer',
+  BACKEND: process.env.BACKEND_APP_ID || 'backend-producer',
 };
 
 const receivedEvents = [];
@@ -109,13 +109,14 @@ const server = http.createServer((req, res) => {
             eid: item.eid || null,
             e: item.e || null,
             aid: item.aid || null,
+            uid: item.uid || null,
             dtm: item.dtm || null,
             ttm: item.ttm || null,
             received_at: new Date().toISOString(),
           };
           receivedEvents.push(entry);
           console.log(
-            `[OpenSnowcat :${PORT}] event received | eid=${entry.eid} | app=${entry.aid} | type=${entry.e}`
+            `[OpenSnowcat :${PORT}] event received | eid=${entry.eid} | app=${entry.aid} | uid=${entry.uid || '-'} | type=${entry.e}`
           );
         }
         res.writeHead(200, { 'Content-Type': 'text/plain' });
@@ -134,13 +135,14 @@ const server = http.createServer((req, res) => {
       eid: url.searchParams.get('eid'),
       e: url.searchParams.get('e'),
       aid: url.searchParams.get('aid'),
+      uid: url.searchParams.get('uid'),
       dtm: url.searchParams.get('dtm'),
       ttm: url.searchParams.get('ttm'),
       received_at: new Date().toISOString(),
     };
     receivedEvents.push(entry);
     console.log(
-      `[OpenSnowcat :${PORT}] pixel event | eid=${entry.eid} | app=${entry.aid} | type=${entry.e}`
+      `[OpenSnowcat :${PORT}] pixel event | eid=${entry.eid} | app=${entry.aid} | uid=${entry.uid || '-'} | type=${entry.e}`
     );
     res.writeHead(200, { 'Content-Type': 'image/gif' });
     res.end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));

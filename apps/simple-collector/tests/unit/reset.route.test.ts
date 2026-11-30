@@ -21,11 +21,11 @@ describe('resetRoutes', () => {
   });
 
   it('POST /reset truncates file and zeroes stats', async () => {
-    await csvWriter.append({ event_id: 'a', timestamp: 't', source: 'frontend', event_type: 'x' });
+    await csvWriter.append({ event_id: 'a', timestamp: 't', source: 'frontend', event_type: 'x', app_id: 'frontend-producer' });
     const res = await app.inject({ method: 'POST', url: '/reset' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: 'reset', csv_file_path: file });
-    expect(await fs.readFile(file, 'utf-8')).toBe('event_id,timestamp,source,event_type\n');
+    expect(await fs.readFile(file, 'utf-8')).toBe('event_id,timestamp,source,event_type,app_id,user_id\n');
     expect(csvWriter.getStats().total_recorded).toBe(0);
   });
 });

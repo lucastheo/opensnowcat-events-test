@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { dispatchDualEmission, ZERO_UUID, type DualEmissionParams } from './tracking.dispatcher';
 import { openSnowcatClient } from '@/external/opensnowcat.client';
 import { simpleCollectorClient } from '@/external/simple-collector.client';
@@ -21,10 +21,24 @@ describe('Tracking Dispatcher (dispatchDualEmission)', () => {
     timestamp: '2026-10-11T12:34:56.789Z'
   };
 
+  const savedEnv = {
+    BACKEND_APP_ID: process.env.BACKEND_APP_ID,
+    BACKEND_USER_ID: process.env.BACKEND_USER_ID
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env.BACKEND_APP_ID;
+    delete process.env.BACKEND_USER_ID;
     vi.mocked(openSnowcatClient.emitStructuredEvent).mockResolvedValue(defaultSnowcatResult);
     vi.mocked(simpleCollectorClient.record).mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
   });
 
   it('executes sequentially: calls openSnowcatClient first, then simpleCollectorClient', async () => {
@@ -81,13 +95,36 @@ describe('Tracking Dispatcher (dispatchDualEmission)', () => {
       event_id: customResult.eventId,
       timestamp: customResult.timestamp,
       source: 'backend',
-      event_type: 'backend_api'
+      event_type: 'backend_api',
+      app_id: 'backend-producer',
+      user_id: null
     });
 
     expect(result).toEqual({
       eventId: customResult.eventId,
       timestamp: customResult.timestamp
     });
+  });
+
+  it('uses BACKEND_APP_ID and BACKEND_USER_ID from env for Simple Collector record', async () => {
+    process.env.BACKEND_APP_ID = 'be-env-2';
+    process.env.BACKEND_USER_ID = 'user-77';
+
+    await dispatchDualEmission({
+      category: 'backend_service',
+      action: 'calculate'
+    });
+
+    expect(openSnowcatClient.emitStructuredEvent).toHaveBeenCalledWith({
+      category: 'backend_service',
+      action: 'calculate'
+    });
+    expect(simpleCollectorClient.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        app_id: 'be-env-2',
+        user_id: 'user-77'
+      })
+    );
   });
 
   it('respects custom eventType override on simpleCollectorClient', async () => {
@@ -106,7 +143,9 @@ describe('Tracking Dispatcher (dispatchDualEmission)', () => {
       event_id: defaultSnowcatResult.eventId,
       timestamp: defaultSnowcatResult.timestamp,
       source: 'backend',
-      event_type: 'backend_batch'
+      event_type: 'backend_batch',
+      app_id: 'backend-producer',
+      user_id: null
     });
   });
 
@@ -129,7 +168,9 @@ describe('Tracking Dispatcher (dispatchDualEmission)', () => {
         event_id: ZERO_UUID,
         timestamp: result.timestamp,
         source: 'backend',
-        event_type: 'backend_api'
+        event_type: 'backend_api',
+        app_id: 'backend-producer',
+        user_id: null
       });
     });
 
@@ -153,7 +194,9 @@ describe('Tracking Dispatcher (dispatchDualEmission)', () => {
         event_id: ZERO_UUID,
         timestamp: '2026-10-11T12:00:00.000Z',
         source: 'backend',
-        event_type: 'backend_api'
+        event_type: 'backend_api',
+        app_id: 'backend-producer',
+        user_id: null
       });
     });
   });

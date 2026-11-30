@@ -53,7 +53,9 @@ describe('SimpleCollectorClient', () => {
       event_id: 'test-uuid-abc-123',
       timestamp: '2026-10-11T12:00:00.000Z',
       source: 'backend',
-      event_type: 'backend_api'
+      event_type: 'backend_api',
+      app_id: 'backend-producer',
+      user_id: 'user-1'
     };
 
     it('formats request with POST, Content-Type header, JSON body and returns true on HTTP 200', async () => {

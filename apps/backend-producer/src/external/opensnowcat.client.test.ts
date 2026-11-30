@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { mockTrack, mockFlush, mockNewTracker, mockBuildStructEvent } = vi.hoisted(() => {
+const { mockTrack, mockFlush, mockNewTracker, mockBuildStructEvent, mockSetUserId } = vi.hoisted(() => {
   const mockTrack = vi.fn();
   const mockFlush = vi.fn();
+  const mockSetUserId = vi.fn();
   const mockNewTracker = vi.fn((..._args: any[]) => ({
     track: mockTrack,
-    flush: mockFlush
+    flush: mockFlush,
+    setUserId: mockSetUserId
   }));
   const mockBuildStructEvent = vi.fn((params: any) => ({
     category: params.category,
@@ -14,7 +16,7 @@ const { mockTrack, mockFlush, mockNewTracker, mockBuildStructEvent } = vi.hoiste
     property: params.property,
     value: params.value
   }));
-  return { mockTrack, mockFlush, mockNewTracker, mockBuildStructEvent };
+  return { mockTrack, mockFlush, mockNewTracker, mockBuildStructEvent, mockSetUserId };
 });
 
 vi.mock('@snowplow/node-tracker', () => ({
@@ -30,10 +32,14 @@ import {
 
 describe('OpenSnowcatClient', () => {
   const originalEnv = process.env.OPENSNOWCAT_COLLECTOR_URL;
+  const originalAppId = process.env.BACKEND_APP_ID;
+  const originalBackendUserId = process.env.BACKEND_USER_ID;
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env.BACKEND_APP_ID;
+    delete process.env.BACKEND_USER_ID;
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockFlush.mockResolvedValue(undefined);
     mockTrack.mockReturnValue({
@@ -44,6 +50,10 @@ describe('OpenSnowcatClient', () => {
 
   afterEach(() => {
     process.env.OPENSNOWCAT_COLLECTOR_URL = originalEnv;
+    if (originalAppId === undefined) delete process.env.BACKEND_APP_ID;
+    else process.env.BACKEND_APP_ID = originalAppId;
+    if (originalBackendUserId === undefined) delete process.env.BACKEND_USER_ID;
+    else process.env.BACKEND_USER_ID = originalBackendUserId;
   });
 
   describe('Constructor & Endpoint Resolution', () => {
@@ -87,6 +97,21 @@ describe('OpenSnowcatClient', () => {
           connectionTimeout: 3000
         }
       );
+    });
+
+    it('uses BACKEND_APP_ID and BACKEND_USER_ID env vars at initialization', () => {
+      process.env.BACKEND_APP_ID = 'custom-be-app';
+      process.env.BACKEND_USER_ID = 'user-be';
+      mockNewTracker.mockClear();
+      mockSetUserId.mockClear();
+
+      new OpenSnowcatClient('http://localhost:8080');
+
+      expect(mockNewTracker).toHaveBeenCalledWith(
+        { namespace: 'backend', appId: 'custom-be-app' },
+        expect.any(Object)
+      );
+      expect(mockSetUserId).toHaveBeenCalledWith('user-be');
     });
   });
 

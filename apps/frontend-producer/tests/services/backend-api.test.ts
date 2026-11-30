@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   calculate,
   fetchTimestamp,
@@ -11,6 +11,11 @@ import { VITE_BACKEND_URL } from '@/config/env';
 describe('Backend Producer API Client', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    delete window.__SNOWCAT_ENV__;
+  });
+
+  afterEach(() => {
+    delete window.__SNOWCAT_ENV__;
   });
 
   describe('calculate()', () => {
@@ -32,6 +37,30 @@ describe('Backend Producer API Client', () => {
         })
       );
       expect(res).toEqual({ result: 42 });
+    });
+
+    it('does not send X-App-Id or X-User-Id headers even when __SNOWCAT_ENV__ identity is configured', async () => {
+      window.__SNOWCAT_ENV__ = {
+        FRONTEND_APP_ID: 'fe-env-override',
+        FRONTEND_USER_ID: 'user-override'
+      };
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: 15 })
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      await calculate(10, 5, '+');
+
+      const sentHeaders = fetchMock.mock.calls[0][1].headers as Record<string, string>;
+      expect(sentHeaders).toEqual(
+        expect.objectContaining({
+          'Content-Type': 'application/json'
+        })
+      );
+      expect(sentHeaders).not.toHaveProperty('X-App-Id');
+      expect(sentHeaders).not.toHaveProperty('X-User-Id');
     });
 
     it('throws BackendApiError when server responds with 400', async () => {

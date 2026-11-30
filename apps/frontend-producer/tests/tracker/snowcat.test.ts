@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as snowplowSdk from '@snowplow/browser-tracker';
 import {
   initSnowcatTracker,
@@ -13,13 +13,19 @@ vi.mock('@snowplow/browser-tracker', () => ({
   newTracker: vi.fn().mockReturnValue({ id: 'tracker-instance' }),
   trackPageView: vi.fn(),
   trackStructEvent: vi.fn(),
-  trackSelfDescribingEvent: vi.fn()
+  trackSelfDescribingEvent: vi.fn(),
+  setUserId: vi.fn()
 }));
 
 describe('OpenSnowcat Tracker SDK Integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetSnowcatTracker();
+    delete window.__SNOWCAT_ENV__;
+  });
+
+  afterEach(() => {
+    delete window.__SNOWCAT_ENV__;
   });
 
   it('initializes the tracker with custom plugins and settings', () => {
@@ -39,6 +45,25 @@ describe('OpenSnowcat Tracker SDK Integration', () => {
     const secondCall = initSnowcatTracker('http://localhost:8080');
     expect(secondCall).toBe(tracker);
     expect(snowplowSdk.newTracker).toHaveBeenCalledTimes(1);
+  });
+
+  it('initializes tracker with appId and userId from __SNOWCAT_ENV__', () => {
+    window.__SNOWCAT_ENV__ = {
+      FRONTEND_APP_ID: 'fe-custom-app',
+      FRONTEND_USER_ID: 'fe-user-77'
+    };
+
+    initSnowcatTracker('http://localhost:8080');
+
+    expect(snowplowSdk.newTracker).toHaveBeenCalledWith(
+      'opensnowcat',
+      'http://localhost:8080',
+      expect.objectContaining({
+        appId: 'fe-custom-app',
+        bufferSize: 1
+      })
+    );
+    expect(snowplowSdk.setUserId).toHaveBeenCalledWith('fe-user-77');
   });
 
   it('tracks page view and returns generated eventId and timestamp', () => {

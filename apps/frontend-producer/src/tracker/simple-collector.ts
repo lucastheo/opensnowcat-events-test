@@ -1,10 +1,12 @@
-import { VITE_SIMPLE_COLLECTOR_URL } from '@/config/env';
+import { getFrontendConfig } from '@/config/env';
 
 export interface SimpleCollectorPayload {
   event_id: string;
   timestamp: string;
   source: 'frontend' | 'backend';
   event_type: string;
+  app_id: string;
+  user_id: string | null;
 }
 
 export interface SimpleCollectorResponse {
@@ -21,15 +23,18 @@ export async function reportToSimpleCollector(
   source: 'frontend' | 'backend' = 'frontend',
   eventType: string = 'generic'
 ): Promise<SimpleCollectorResponse | null> {
+  const cfg = getFrontendConfig();
   const payload: SimpleCollectorPayload = {
     event_id: eventId,
     timestamp,
     source,
-    event_type: eventType
+    event_type: eventType,
+    app_id: cfg.frontendAppId,
+    user_id: cfg.frontendUserId
   };
 
   try {
-    const response = await fetch(`${VITE_SIMPLE_COLLECTOR_URL}/collect`, {
+    const response = await fetch(`${cfg.simpleCollectorUrl}/collect`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'

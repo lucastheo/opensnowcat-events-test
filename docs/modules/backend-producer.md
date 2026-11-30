@@ -101,6 +101,7 @@ apps/backend-producer/
 │   ├── app/
 │   │   └── api/                            # 1. CONTROLLER LAYER (Next.js Route Handlers + Zod DTOs)
 │   │       ├── error-handler.ts            # Route error mapper (BusinessError -> HTTP response)
+│   │       ├── error-handler.test.ts       # Error handler unit test
 │   │       ├── calc/
 │   │       │   ├── schema.ts               # Zod Request & Response Schemas
 │   │       │   ├── route.ts                # POST /api/calc handler
@@ -125,6 +126,9 @@ apps/backend-producer/
 │   │           ├── route.ts                # GET /api/health handler
 │   │           └── route.test.ts           # Controller unit test
 │   │
+│   ├── config/
+│   │   ├── env.ts                          # Centralized backend environment configuration (getBackendConfig)
+│   │   └── env.test.ts                     # Centralized config unit tests
 │   ├── business/                           # 2. BUSINESS LAYER (Domain & Services)
 │   │   ├── tracking.dispatcher.ts          # Unified dual emission dispatcher
 │   │   ├── tracking.dispatcher.test.ts     # Dispatcher unit tests
@@ -242,11 +246,11 @@ The External Layer manages outbound HTTP communication with external services, i
 - **OpenSnowcat Client ([`src/external/opensnowcat.client.ts`](../../apps/backend-producer/src/external/opensnowcat.client.ts)):**
   - Powered by official `@snowplow/node-tracker` (`newTracker`, `buildStructEvent`).
   - Automatically parses collector URL host, port, and protocol.
-  - Emits structured events with single-buffered emitter and flushes to OpenSnowcat Collector.
+  - Emits structured events with single-buffered emitter and flushes to OpenSnowcat Collector, applying resolved `appId` (`aid`) and optional `userId` (`uid`) per event via a `beforeTrack` plugin.
   - Returns generated `eventId` and `timestamp` from the tracker payload for audit parity.
 - **Simple Collector Client ([`src/external/simple-collector.client.ts`](../../apps/backend-producer/src/external/simple-collector.client.ts)):**
   - Targets `POST ${SIMPLE_COLLECTOR_URL}/collect`.
-  - Dispatches audit record `{ event_id, timestamp, source: "backend", event_type: "backend_api" }`.
+  - Dispatches audit record `{ event_id, timestamp, source: "backend", event_type: "backend_api", app_id, user_id }`.
   - Catches and logs errors without bubbling to preserve business request flow.
 
 ---
@@ -263,7 +267,7 @@ The Frontend application (running on port 3000 in browser) delegates calculation
    - **Matcher Config:** Intercepts requests matching `['/api/:path*']`.
    - **Path Filter:** Checks `pathname === '/api' || pathname.startsWith('/api/')` so root `/api` and subpaths `/api/*` are handled consistently. Non-API paths pass through without modification.
    - **OPTIONS Preflight Requests:** When a browser issues an HTTP `OPTIONS` preflight call, the middleware short-circuits execution and returns `HTTP 204 No Content` with the following headers:
-     - `Access-Control-Allow-Origin`: `process.env.CORS_ORIGIN || '*'`
+     - `Access-Control-Allow-Origin`: `getBackendConfig().cors.origin` (from `CORS_ORIGIN`, defaulting to `'*'`)
      - `Access-Control-Allow-Methods`: `ALLOWED_METHODS` (`'GET, POST, OPTIONS'`)
      - `Access-Control-Allow-Headers`: `ALLOWED_HEADERS` (`'Content-Type, Authorization, X-Requested-With'`)
      - `Access-Control-Max-Age`: `MAX_AGE` (`'86400'`)
@@ -404,6 +408,8 @@ See [`package.json`](../../apps/backend-producer/package.json) for scripts and d
 
 ### Environment Variables
 
+All backend environment variables are resolved centrally through [`src/config/env.ts`](../../apps/backend-producer/src/config/env.ts) via `getBackendConfig()`, organized into `server`, `cors`, `collectors`, and `tracking` sections so future configuration can be added in one place.
+
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `4000` | Port on which the Next.js service listens. |
@@ -411,6 +417,8 @@ See [`package.json`](../../apps/backend-producer/package.json) for scripts and d
 | `CORS_ORIGIN` | `*` | Allowed origin for Cross-Origin Resource Sharing (CORS). |
 | `OPENSNOWCAT_COLLECTOR_URL` | `http://localhost:8080` | Target OpenSnowcat Stream Collector endpoint. |
 | `SIMPLE_COLLECTOR_URL` | `http://localhost:5000` | Simple Collector audit service endpoint. |
+| `BACKEND_APP_ID` | `backend-producer` | OpenSnowcat `app_id` emitted by Backend Producer (always resolved from environment). |
+| `BACKEND_USER_ID` | `null` | OpenSnowcat `user_id` emitted by Backend Producer (always resolved from environment; normalized to `"user-not-defined"` in Simple Collector CSV when `null`). |
 
 ### 7.3 Containerization
 
@@ -513,5 +521,5 @@ npm run test:coverage
 | **Domain Object Isolation** | Domain entities (`src/business/domain/`) remain internal to the Business layer; only mapped Schema Objects are exposed over HTTP. |
 | **Dual Emission Parity** | `dispatchDualEmission` sends tracking to OpenSnowcat (`/tp2`) and audit ping to Simple Collector (`/collect`) with identical `eventId` and `timestamp`. |
 | **CORS & Preflight Handling** | `src/middleware.ts` handles HTTP 204 OPTIONS preflights and adds CORS headers for `/api/*` requests with configurable `CORS_ORIGIN`. |
-| **1:1 Unit Testing** | 19 source files each accompanied by a 1:1 colocated `*.test.ts` file in the same directory. |
+| **1:1 Unit Testing** | 20 source files each accompanied by a 1:1 colocated `*.test.ts` file in the same directory. |
 | **Strict Integration Tests** | Full lifecycle tests in `tests/integration/` where only external network clients are mocked. |

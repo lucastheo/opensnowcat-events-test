@@ -68,6 +68,7 @@ apps/test-bot/
 ├── Dockerfile
 ├── src/
 │   ├── index.ts                     # CLI entrypoint & Commander argument parser
+│   ├── config.ts                    # Per-run JSON / .env config file loader
 │   ├── runner.ts                    # Orchestration loop (iterations, concurrency, pacing)
 │   ├── controllers/
 │   │   ├── browser.controller.ts    # Playwright browser driver (interacts with 5 pages)
@@ -79,6 +80,7 @@ apps/test-bot/
     ├── unit/
     │   ├── api.controller.test.ts   # 1:1 Unit tests for backend API requester
     │   ├── browser.controller.test.ts # 1:1 Unit tests for Playwright browser driver
+    │   ├── config.test.ts           # 1:1 Unit tests for per-run config file loader
     │   ├── index.test.ts            # 1:1 Unit tests for CLI entrypoint & argument parsing
     │   ├── logger.test.ts           # 1:1 Unit tests for logger and progress reporting
     │   ├── metrics.test.ts          # 1:1 Unit tests for metrics tracking and summarization
@@ -113,6 +115,7 @@ The Bot is executed via the `opensnowcat-bot` CLI entrypoint (`src/index.ts`). F
 | `--close-delay-ms` | `number` | `0` | Artificial pause before closing browser contexts upon completion in milliseconds (opt-in for visual inspection). |
 | `--mode` | `enum` | `both` | Execution target: `frontend`, `backend`, or `both`. |
 | `--headless` | `boolean` | `true` | Run browser in headless mode (`false` for visual debugging). |
+| `--config` | `string` | `BOT_CONFIG` (unset) | Path to a per-run JSON or `.env` configuration file (`CLI > config file > env > default`). |
 
 **Parameter integration coverage** (`parameters.integration.test.ts`): `iterations` (exact endpoint hit counts, 0 = no-op), `concurrency` (peak in-flight requests, capped by iterations, speedup), `delay-ms` (elapsed time), `mode` (frontend page loads / API hits per mode), `headless` (headless browser execution in frontend vs backend mode), and `closeDelayMs` (page-open duration). URL parameters are excluded.
 

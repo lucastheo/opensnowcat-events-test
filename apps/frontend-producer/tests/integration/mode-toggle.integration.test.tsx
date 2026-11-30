@@ -8,7 +8,8 @@ vi.mock('@snowplow/browser-tracker', () => ({
   newTracker: vi.fn(),
   trackPageView: vi.fn(),
   trackStructEvent: vi.fn(),
-  trackSelfDescribingEvent: vi.fn()
+  trackSelfDescribingEvent: vi.fn(),
+  setUserId: vi.fn()
 }));
 
 interface CollectorCall {

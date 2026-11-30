@@ -30,9 +30,13 @@ This tool provides an automated testing system that:
    - **Backend:** Generates server-side OpenSnowcat events triggered by the Bot's direct API requests.
 
 3. **Simple Collector & CSV Generation:**
-   - A lightweight service (`Simple Collector`) that exposes an endpoint (`POST /collect`) to receive `event_id`, `timestamp`, and `source`.
+   - A lightweight service (`Simple Collector`) that exposes an endpoint (`POST /collect`) to receive `event_id`, `timestamp`, `source`, `event_type`, `app_id`, and `user_id`.
    - On each event generation, Frontend and Backend notify the Simple Collector.
    - The Simple Collector appends the records directly to a local CSV file.
+
+4. **Identity Configuration (`app_id` & `user_id`):**
+   - `FRONTEND_APP_ID` / `BACKEND_APP_ID` and `FRONTEND_USER_ID` / `BACKEND_USER_ID` are each configured separately per producer via environment variables (no shared fallback; set the same value in both if needed).
+   - Supports `.env` / `docker compose --env-file` (with runtime injection in Frontend containers without rebuilding) and per-run `test-bot` `--config <file>` / CLI flag overrides for runner parameters.
 
 ---
 
@@ -40,7 +44,7 @@ This tool provides an automated testing system that:
 
 ### Phase 1: Simple Collector Service
 - [ ] Create the lightweight HTTP server (`Simple Collector`) with `POST /collect` using Fastify on Node.js 26.
-- [ ] Implement sequential FIFO Promise queue CSV writer that safely appends records (`event_id, timestamp, source, event_type`).
+- [ ] Implement sequential FIFO Promise queue CSV writer that safely appends records (`event_id, timestamp, source, event_type, app_id, user_id`).
 - [ ] Write 1:1 unit tests and Fastify inject integration tests.
 
 ### Phase 2: Backend Producer

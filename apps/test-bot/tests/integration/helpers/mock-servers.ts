@@ -159,6 +159,8 @@ export interface MockServers {
     inFlightCalc: number;
     /** Peak simultaneous /api/calc requests observed. */
     maxInFlightCalc: number;
+    /** Any tracking headers unexpectedly received on backend requests. */
+    receivedTrackingHeaders: Array<{ path: string; userId?: string }>;
   };
   /** Artificial latency applied to /api/calc (lets tests observe concurrency). */
   setCalcLatencyMs(ms: number): void;
@@ -176,6 +178,7 @@ export async function startMockServers(): Promise<MockServers> {
     frontendPageLoads: 0,
     inFlightCalc: 0,
     maxInFlightCalc: 0,
+    receivedTrackingHeaders: [] as Array<{ path: string; userId?: string }>,
   };
 
   const json = (res: http.ServerResponse, body: unknown) => {
@@ -193,6 +196,15 @@ export async function startMockServers(): Promise<MockServers> {
       return;
     }
     const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
+
+    const rawUserId = req.headers['x-user-id'];
+    const rawAppId = req.headers['x-app-id'];
+    if (rawUserId !== undefined || rawAppId !== undefined) {
+      stats.receivedTrackingHeaders.push({
+        path: url.pathname,
+        userId: typeof rawUserId === 'string' ? rawUserId : undefined,
+      });
+    }
 
     if (req.method === 'POST' && url.pathname === '/api/calc') {
       stats.calc++;
@@ -257,6 +269,7 @@ export async function startMockServers(): Promise<MockServers> {
     reset: () => {
       stats.calc = stats.timestamp = stats.excuse = stats.dice = 0;
       stats.frontendPageLoads = stats.inFlightCalc = stats.maxInFlightCalc = 0;
+      stats.receivedTrackingHeaders = [];
       calcLatencyMs = 0;
     },
     close: async () => {

@@ -292,5 +292,59 @@ describe('Runner', () => {
     expect(summary.completed).toBe(0);
     expect(summary.failed).toBe(0);
   });
+
+  it('does not inject __SNOWCAT_RUN_CONFIG__ on BrowserController or send tracking headers on ApiController', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ result: 15 }),
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    const addInitScript = vi.fn().mockResolvedValue(undefined);
+    const mockLaunch = vi.fn().mockResolvedValue({
+      newContext: vi.fn().mockResolvedValue({
+        addInitScript,
+        newPage: vi.fn().mockResolvedValue({
+          setDefaultTimeout: vi.fn(),
+          goto: vi.fn().mockResolvedValue(null),
+          click: vi.fn().mockResolvedValue(undefined),
+          fill: vi.fn().mockResolvedValue(undefined),
+          evaluate: vi.fn().mockResolvedValue(undefined),
+          waitForSelector: vi.fn().mockResolvedValue(undefined as any),
+          waitForFunction: vi.fn().mockResolvedValue(undefined as any),
+          $: vi.fn().mockResolvedValue({} as any),
+          close: vi.fn().mockResolvedValue(undefined),
+        }),
+        route: vi.fn().mockResolvedValue(undefined),
+        close: vi.fn().mockResolvedValue(undefined),
+      }),
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+
+    const runner = new Runner({
+      targetUrls: {
+        frontendUrl: 'http://localhost:3000',
+        backendUrl: 'http://localhost:4000',
+      },
+      mode: 'both',
+      iterations: 1,
+      delayMs: 0,
+      chromium: { launch: mockLaunch } as any,
+      logger,
+    });
+
+    await runner.start();
+
+    expect(addInitScript).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('http://localhost:4000/api/'),
+      expect.any(Object)
+    );
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty('X-App-Id');
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty('X-User-Id');
+
+    vi.unstubAllGlobals();
+  });
 });
 
